@@ -310,6 +310,9 @@ namespace GeonBit.UI
         // current tooltip target entity (eg entity we point on with tooltip).
         Entity _tooltipTargetEntity;
 
+        // the text the current tooltip was generated from.
+        string _tooltipTargetText;
+
         /// <summary>
         /// How long to wait to begin showing tooltip texts.
         /// </summary>
@@ -570,10 +573,14 @@ namespace GeonBit.UI
                 target = target.Parent;
 
             // if target entity changed, zero time to show tooltip text
-            if (_tooltipTargetEntity != target || target == null)
+            bool newTarget = _tooltipTargetEntity != target || target == null;
+            // a tooltip is generated from the target's text once, so a target that rewrites its
+            // text while the pointer stays on it, as a rerolled seed does, would keep the old one
+            bool textChanged = !newTarget && _tooltipTargetText != target.ToolTipText;
+            if (newTarget || textChanged)
             {
-                // zero time until showing tooltip text
-                _timeUntilTooltip = 0f;
+                // a rewrite shows at once, because the pointer never left the target
+                _timeUntilTooltip = newTarget ? 0f : TimeToShowTooltipText + 0.001f;
 
                 // if we currently have a tooltip we show, remove it
                 if (_tooltipEntity != null && _tooltipEntity.Parent != null)
@@ -585,6 +592,7 @@ namespace GeonBit.UI
 
             // set current tooltip target
             _tooltipTargetEntity = target;
+            _tooltipTargetText = target == null ? null : target.ToolTipText;
 
             // if we currently not showing any tooltip entity
             if (_tooltipEntity == null)
