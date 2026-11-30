@@ -160,6 +160,29 @@ namespace GeonBit.UI.Entities
     [System.Serializable]
     public class RichParagraph : Paragraph
     {
+        private readonly struct GlyphRun
+        {
+            public readonly string Text;
+            public readonly SpriteFont Font;
+            public readonly float Scale;
+            public readonly Vector2 Position;
+            public readonly Color FillColor;
+            public readonly Color OutlineColor;
+            public readonly int OutlineWidth;
+
+            public GlyphRun(string text, SpriteFont font, float scale, Vector2 position,
+                Color fillColor, Color outlineColor, int outlineWidth)
+            {
+                Text = text;
+                Font = font;
+                Scale = scale;
+                Position = position;
+                FillColor = fillColor;
+                OutlineColor = outlineColor;
+                OutlineWidth = outlineWidth;
+            }
+        }
+
         /// <summary>
         /// A function to add per-character manipulation, used for advanced animations.
         /// </summary>
@@ -241,6 +264,8 @@ namespace GeonBit.UI.Entities
         /// List of parsed style-changing instructions in this paragraph, and the position they apply.
         /// </summary>
         Dictionary<int, RichParagraphStyleInstruction> _styleInstructions = new Dictionary<int, RichParagraphStyleInstruction>();
+
+        private readonly List<GlyphRun> _glyphRuns = new List<GlyphRun>();
 
         /// <summary>
         /// Create the paragraph.
@@ -352,6 +377,8 @@ namespace GeonBit.UI.Entities
             // if there are color changing instructions in paragraph, draw with color changes
             if (_styleInstructions.Count > 0 || PerCharacterManipulators != null)
             {
+                _glyphRuns.Clear();
+
                 // iterate characters in text and check when there's an instruction to apply
                 int iTextIndex = 0;
                 Color currColor = Color.White;
@@ -428,12 +455,20 @@ namespace GeonBit.UI.Entities
                         PerCharacterManipulators.Invoke(this, currCharacter, iTextIndex, ref currColor, ref currOutlineColor, ref currOutlineWidth, ref offset, ref _actualScale);
                     }
 
-                    // draw outline
-                    DrawTextOutline(spriteBatch, currText, currOutlineWidth, currFont, _actualScale, currPosition + offset, currOutlineColor, Vector2.Zero);
-
-                    // fix color opacity and draw
-                    spriteBatch.DrawString(currFont, currText, currPosition + offset, currColor, 0, Vector2.Zero, _actualScale, SpriteEffects.None, 0.5f);
+                    _glyphRuns.Add(new GlyphRun(currText, currFont, _actualScale, currPosition + offset, currColor, currOutlineColor, currOutlineWidth));
                     currPosition.X += currFont.MeasureString(currText).X * _actualScale;
+                }
+
+                // draw every outline before any fill, so a glyph's outline never covers the fill
+                // of the glyph drawn before it
+                foreach (var glyph in _glyphRuns)
+                {
+                    DrawTextOutline(spriteBatch, glyph.Text, glyph.OutlineWidth, glyph.Font, glyph.Scale, glyph.Position, glyph.OutlineColor, Vector2.Zero);
+                }
+
+                foreach (var glyph in _glyphRuns)
+                {
+                    spriteBatch.DrawString(glyph.Font, glyph.Text, glyph.Position, glyph.FillColor, 0, Vector2.Zero, glyph.Scale, SpriteEffects.None, 0.5f);
                 }
             }
             // if there are no style-changing instructions, just draw the paragraph as-is
